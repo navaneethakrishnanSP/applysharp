@@ -151,9 +151,11 @@ def create_app(settings: Settings, ai: AIClient, researcher: Researcher) -> Fast
         answers = [(q.question, a) for q in analysis.questions if (a := body.answers.get(q.id, "").strip())]
         try:
             result = await ai.generate(generation_prompt(ctx, answers), Application)
-        except AIError as e:
+        except BaseException as e:  # including a client that disconnects
             sessions.restore(body.session_id, ctx)
-            raise HTTPException(502, str(e)) from e
+            if isinstance(e, AIError):
+                raise HTTPException(502, str(e)) from e
+            raise
 
         own_words = [ctx["cv_text"], ctx["linkedin_text"], *(a for _, a in answers)]
         cvs = f"{result.cv_ats_version}\n{result.cv_human_version}"
@@ -162,7 +164,7 @@ def create_app(settings: Settings, ai: AIClient, researcher: Researcher) -> Fast
         return {
             "output": result.model_dump(),
             "checks": {
-                "unsupported_numbers": unsupported_numbers(cvs, *own_words),
+                "unsupported_numbers": unsupported_numbers(" ".join([cvs, result.cover_letter]), *own_words),
                 "coverage_before": keyword_coverage(analysis.keywords, ctx["cv_text"]),
                 "coverage_after": keyword_coverage(analysis.keywords, result.cv_ats_version),
                 "ai_words_removed": [w for w in before if w not in after],
@@ -190,6 +192,6 @@ def build() -> FastAPI:
     except ValueError as e:
         log.error("%s", e)
         sys.exit(1)
-    ai = GeminiClient(settings.gemini_api_key, settings.gemini_model,
+    ai = GeminiClient(settings.gemini_api_key, settings.gemini_models,
                       settings.gemini_base_url, settings.gemini_timeout)
     return create_app(settings, ai, Researcher(settings.tavily_api_key))

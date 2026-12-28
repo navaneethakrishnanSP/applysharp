@@ -30,7 +30,8 @@ def analysis_prompt(ctx: dict[str, Any]) -> str:
 {_context(ctx)}
 
 Return one JSON object with these keys:
-- "keywords": up to 20 short skills, tools or qualifications the job description asks for, worded as it words them
+- "keywords": up to 20 skills, tools or qualifications the job description names. Give the bare name in 1 to 3 words,
+  spelled as in the job description: "SQL", not "strong SQL". Leave out years of experience and soft skills
 - "gaps_found": requirements the CV does not show
 - "auto_fixes": spelling, grammar and passive-voice problems in the CV
 - "linkedin_contradictions": dates, titles or employers that differ between LinkedIn and the CV; [] without LinkedIn

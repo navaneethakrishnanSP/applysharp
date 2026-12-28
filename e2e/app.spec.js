@@ -51,7 +51,8 @@ test('tailors a CV, flags an invented number and downloads a DOCX', async ({ pag
 
   await request.post(`${MOCK}/__fail`)
   await page.getByRole('button', { name: 'Write my CV and cover letter' }).click()
-  await expect(page.getByText(/AI service returned an error/)).toBeVisible()
+  await expect(page.getByText(/AI service is overloaded/)).toBeVisible()
+  await request.post(`${MOCK}/__recover`)
   await page.getByRole('button', { name: 'Write my CV and cover letter' }).click()
 
   await expect(page.getByText('Not in your CV or answers')).toBeVisible()
@@ -73,7 +74,8 @@ test('a failed analysis keeps everything the user typed', async ({ page, request
   await fillForm(page)
   await request.post(`${MOCK}/__fail`)
   await page.getByRole('button', { name: 'Analyse my application' }).click()
-  await expect(page.getByText(/AI service returned an error/)).toBeVisible()
+  await expect(page.getByText(/AI service is overloaded/)).toBeVisible()
+  await request.post(`${MOCK}/__recover`)
   await expect(page.getByLabel('Company Name')).toHaveValue('Acme')
   await expect(page.getByLabel(/^Job Description/)).toHaveValue(JD)
   await expect(page.getByText('cv.pdf')).toBeVisible()

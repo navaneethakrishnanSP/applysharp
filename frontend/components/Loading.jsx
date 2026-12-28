@@ -24,7 +24,7 @@ export default function AnalyzingStage({ research }) {
           <div className="absolute inset-0 rounded-full border border-gold/20 ping-slow" />
         </div>
         <h2 className="font-display text-2xl text-bright mb-2">Analysing your application</h2>
-        <p className="text-ghost text-sm mb-8">This can take up to a minute.</p>
+        <p className="text-ghost text-sm mb-8">Usually under a minute. It can take a few minutes when the AI service is busy.</p>
         <div className="space-y-2 text-left">
           {steps.map((s, i) => (
             <div key={i} className={`flex items-center gap-3 transition-all duration-500 ${i <= step ? 'opacity-100' : 'opacity-20'}`}>
