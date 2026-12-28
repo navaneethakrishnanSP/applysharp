@@ -177,7 +177,7 @@ export default function QuestionsStage({ analysisData, password, onGenerate, onB
           </GoldButton>
         </div>
 
-        <p className="text-center text-muted text-xs font-mono">This can take a minute or two</p>
+        <p className="text-center text-muted text-xs font-mono">Usually a minute or two. It can take longer when the AI service is busy.</p>
       </div>
     </div>
   )

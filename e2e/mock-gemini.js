@@ -1,7 +1,7 @@
-// Stand-in for the Gemini REST API. POST /__fail makes the next generateContent call fail once.
+// Stand-in for the Gemini REST API. It fails every call between POST /__fail and POST /__recover.
 const http = require('node:http')
 
-let failNext = false
+let failing = false
 const prompts = []
 const analysis = {
   keywords: ['Python', 'Kubernetes'], gaps_found: ['No Kubernetes experience shown'], auto_fixes: ['"recieve" is misspelled'],
@@ -19,10 +19,10 @@ http.createServer((req, res) => {
   req.on('data', c => (body += c))
   req.on('end', () => {
     const send = (status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)) }
-    if (req.url === '/__fail') { failNext = true; return send(200, {}) }
+    if (req.url === '/__fail' || req.url === '/__recover') { failing = req.url === '/__fail'; return send(200, {}) }
     if (req.url === '/__prompts') return send(200, prompts)
     if (!req.url.endsWith(':generateContent')) return send(200, {})
-    if (failNext) { failNext = false; return send(503, {}) }
+    if (failing) return send(503, {})
     const prompt = JSON.parse(body).contents[0].parts[0].text
     prompts.push(prompt)
     const answer = prompt.includes('"cv_ats_version"') ? application : analysis

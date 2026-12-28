@@ -66,8 +66,8 @@ def test_settings_validation():
         load_settings({"GEMINI_API_KEY": "k", "MAX_FILE_MB": "big"})
 
 
-def gemini(handler):
-    return GeminiClient("SECRET", "m", "https://g.example/v1beta", 5, transport=httpx.MockTransport(handler))
+def gemini(handler, models=("m",)):
+    return GeminiClient("SECRET", models, "https://g.example/v1beta", 5, httpx.MockTransport(handler), retry_delay=0)
 
 
 def reply(text, reason="STOP"):
@@ -96,3 +96,46 @@ def test_gemini_sends_key_in_header_and_retries_bad_json():
 def test_gemini_failures_are_explained(response, message):
     with pytest.raises(AIError, match=message):
         asyncio.run(gemini(lambda _: response).generate("hi", Application))
+
+
+def scripted(plan):
+    """plan: model -> list of outcomes, one per call."""
+    calls = []
+
+    def handler(req):
+        model = req.url.path.split("/models/")[1].split(":")[0]
+        calls.append(model)
+        step = plan[model].pop(0)
+        if step == "slow":
+            raise httpx.ReadTimeout("t")
+        return reply(json.dumps({"keywords": [model]})) if step == 200 else httpx.Response(step)
+
+    return calls, gemini(handler, list(plan))
+
+
+@pytest.mark.parametrize("plan, expected", [
+    ({"a": ["slow"], "b": [404], "c": [503], "d": [200]}, ["a", "b", "c", "d"]),
+    ({"a": ["slow"], "b": [503, 200]}, ["a", "b", "b"]),
+])
+def test_model_fallback(plan, expected):
+    calls, client = scripted(plan)
+    assert asyncio.run(client.generate("hi", Analysis)).keywords == [expected[-1]]
+    assert calls == expected
+
+
+def test_bad_key_fails_at_once():
+    calls, client = scripted({"a": [400], "b": [200]})
+    with pytest.raises(AIError, match="HTTP 400"):
+        asyncio.run(client.generate("hi", Analysis))
+    assert calls == ["a"]
+
+
+def test_slow_model_is_tried_last_next_time():
+    calls, client = scripted({"a": ["slow"], "b": [200, 200]})
+
+    async def twice():
+        await client.generate("hi", Analysis)
+        await client.generate("hi", Analysis)
+
+    asyncio.run(twice())
+    assert calls == ["a", "b", "b"]

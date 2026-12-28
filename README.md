@@ -3,8 +3,8 @@
 Tailor your CV to a job without letting the AI make things up.
 
 Upload your CV and paste a job description. ApplySharp finds the gaps, asks you about them, then
-writes a tailored CV and cover letter. A separate rule-based check then flags every number in the
-new CV that is not in your original or your answers.
+writes a tailored CV and cover letter. A separate rule-based check then flags every number in them
+that is not in your CV, LinkedIn or answers. Numbers written as words are not checked.
 
 ![ApplySharp results page](docs/results.png)
 
@@ -62,8 +62,9 @@ npm --prefix frontend run dev
 | `APP_PASSWORD` | none | Shared password for the whole app |
 | `TAVILY_API_KEY` | none | Turns on company and role research |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | Any Gemini model that supports `generateContent` |
+| `GEMINI_FALLBACK_MODELS` | `gemini-3.6-flash,gemini-3.5-flash-lite` | Tried in order when a model is slow, busy or retired; set empty for none |
 | `GEMINI_BASE_URL` | Google's API | Point at a proxy or a mock |
-| `GEMINI_TIMEOUT_SECONDS` | `120` | Request timeout |
+| `GEMINI_TIMEOUT_SECONDS` | `75` | Time allowed per model |
 | `ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated frontend origins |
 | `TRUSTED_PROXY_HOPS` | `0` | Reverse proxies in front of the app |
 | `ANALYSES_PER_HOUR` / `ANALYSES_PER_DAY` | `3` / `8` | Per-IP limits |

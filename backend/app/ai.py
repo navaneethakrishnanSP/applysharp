@@ -1,14 +1,29 @@
 """Gemini REST client and the shapes its answers must have."""
 
+import asyncio
 import json
+import logging
+import time
+from collections.abc import Sequence
 from typing import Protocol, TypeVar
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 
+log = logging.getLogger("applysharp")
+
+
 class AIError(RuntimeError):
     """The model call failed; the message is safe to show to the user."""
+
+
+class SlowModel(AIError):
+    """Timed out or retired: try another model, but not this one again."""
+
+
+class BusyModel(AIError):
+    """Failed fast on a temporary problem: worth a second try."""
 
 
 class Question(BaseModel):
@@ -57,6 +72,7 @@ class Application(BaseModel):
 
 
 T = TypeVar("T", bound=BaseModel)
+COOLDOWN = 300  # seconds a slow or missing model stays at the back of the queue
 
 
 class AIClient(Protocol):
@@ -64,10 +80,12 @@ class AIClient(Protocol):
 
 
 class GeminiClient:
-    def __init__(self, api_key: str, model: str, base_url: str, timeout: int,
-                 transport: httpx.AsyncBaseTransport | None = None) -> None:
-        self._url = f"{base_url}/models/{model}:generateContent"
-        self._model = model
+    def __init__(self, api_key: str, models: Sequence[str], base_url: str, timeout: int,
+                 transport: httpx.AsyncBaseTransport | None = None, retry_delay: float = 2) -> None:
+        self._base_url = base_url
+        self._models = models
+        self._retry_delay = retry_delay
+        self._avoid_until: dict[str, float] = {}
         self._http = httpx.AsyncClient(
             timeout=timeout, transport=transport, headers={"x-goog-api-key": api_key})
 
@@ -82,22 +100,46 @@ class GeminiClient:
         raise AIError("The AI returned an incomplete answer. Please try again.")
 
     async def _call(self, prompt: str) -> str:
+        """Try each model in order, then give the ones that failed fast a second chance."""
+        error = AIError("No AI model is configured.")
+        now = time.monotonic()
+        queue = sorted(self._models, key=lambda m: self._avoid_until.get(m, 0) > now)
+        for attempt in range(2):
+            if attempt and queue:
+                await asyncio.sleep(self._retry_delay)
+            busy: list[str] = []
+            for model in queue:
+                try:
+                    return await self._call_model(model, prompt)
+                except (SlowModel, BusyModel) as e:
+                    log.warning("model %s failed: %s", model, e)
+                    error = e
+                    if isinstance(e, BusyModel):
+                        busy.append(model)
+                    else:
+                        self._avoid_until[model] = time.monotonic() + COOLDOWN
+            queue = busy
+        raise error
+
+    async def _call_model(self, model: str, prompt: str) -> str:
         body = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {
                 "temperature": 0.4, "maxOutputTokens": 32768, "responseMimeType": "application/json"},
         }
         try:
-            res = await self._http.post(self._url, json=body)
+            res = await self._http.post(f"{self._base_url}/models/{model}:generateContent", json=body)
         except httpx.TimeoutException as e:
-            raise AIError("The AI took too long to respond. Please try again.") from e
+            raise SlowModel("The AI took too long to respond. Please try again.") from e
         except httpx.HTTPError as e:
-            raise AIError("Could not reach the AI service.") from e
+            raise BusyModel("Could not reach the AI service.") from e
 
         if res.status_code == 404:
-            raise AIError(f"Model '{self._model}' is not available. Set GEMINI_MODEL to a current model.")
+            raise SlowModel(f"Model '{model}' is not available. Set GEMINI_MODEL to a current model.")
         if res.status_code == 429:
-            raise AIError("The AI service is rate-limited right now. Try again in a minute.")
+            raise BusyModel("The AI service is rate-limited right now. Try again in a minute.")
+        if res.status_code >= 500:
+            raise BusyModel("The AI service is overloaded right now. Try again in a minute.")
         if res.is_error:
             raise AIError(f"The AI service returned an error (HTTP {res.status_code}).")
         try:

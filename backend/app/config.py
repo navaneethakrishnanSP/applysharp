@@ -8,7 +8,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Settings:
     gemini_api_key: str
-    gemini_model: str
+    gemini_models: tuple[str, ...]
     gemini_base_url: str
     gemini_timeout: int
     app_password: str
@@ -36,14 +36,17 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     key = env.get("GEMINI_API_KEY", "").strip()
     if not key:
         raise ValueError("GEMINI_API_KEY is not set. See backend/.env.example.")
+    model = env.get("GEMINI_MODEL", "").strip() or "gemini-3.8-flash"
+    # Tried in order when the main model is slow, overloaded, over quota or retired
+    fallbacks = env.get("GEMINI_FALLBACK_MODELS", "gemini-3.6-flash,gemini-3.5-flash-lite").split(",")
     origins = env.get("ALLOWED_ORIGINS", "http://localhost:3000")
     return Settings(
         gemini_api_key=key,
-        gemini_model=env.get("GEMINI_MODEL", "").strip() or "gemini-3.8-flash",
+        gemini_models=tuple(dict.fromkeys([model, *(f.strip() for f in fallbacks if f.strip())])),
         gemini_base_url=(
             env.get("GEMINI_BASE_URL", "").strip() or "https://generativelanguage.googleapis.com/v1beta"
         ).rstrip("/"),
-        gemini_timeout=_int(env, "GEMINI_TIMEOUT_SECONDS", 120),
+        gemini_timeout=_int(env, "GEMINI_TIMEOUT_SECONDS", 75),
         app_password=env.get("APP_PASSWORD", "").strip(),
         tavily_api_key=env.get("TAVILY_API_KEY", "").strip(),
         allowed_origins=tuple(o.strip().rstrip("/") for o in origins.split(",") if o.strip()),
