@@ -18,7 +18,7 @@ module.exports = {
         border: '#1e2938',
         gold: '#e8b44a',
         'gold-dim': '#a07a28',
-        muted: '#4a5a6e',
+        muted: '#7c8da1',
         ghost: '#8899a6',
         light: '#c8d8e8',
         bright: '#e8f0f8',
