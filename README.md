@@ -3,8 +3,8 @@
 Tailor your CV to a job without letting the AI make things up.
 
 Upload your CV and paste a job description. ApplySharp finds the gaps, asks you about them, then
-writes a tailored CV and cover letter. A separate rule-based check then flags every number in them
-that is not in your CV, LinkedIn or answers. Numbers written as words are not checked.
+writes a tailored CV and cover letter. A separate rule-based check then flags every number and
+job skill in them that is not in your CV, LinkedIn or answers.
 
 ![ApplySharp results page](docs/results.png)
 
@@ -14,7 +14,7 @@ that is not in your CV, LinkedIn or answers. Numbers written as words are not ch
 - Asks targeted questions, so new facts come from you
 - Writes an application-form CV, a CV for human readers and a cover letter, each downloadable as DOCX
 - Shows job-keyword coverage before and after
-- Flags unsupported numbers and leftover clichés with plain code, not with the AI
+- Flags unsupported numbers, skills and leftover clichés with plain code, not with the AI
 - Researches the company and role through Tavily if you add a key
 
 ## Run it
@@ -65,6 +65,7 @@ npm --prefix frontend run dev
 | `GEMINI_FALLBACK_MODELS` | `gemini-3.6-flash,gemini-3.5-flash-lite` | Tried in order when a model is slow, busy or retired; set empty for none |
 | `GEMINI_BASE_URL` | Google's API | Point at a proxy or a mock |
 | `GEMINI_TIMEOUT_SECONDS` | `75` | Time allowed per model |
+| `GEMINI_HEDGE_SECONDS` | `25` | Start the next model as well after this long without an answer; the first answer wins. Both requests may be billed |
 | `ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated frontend origins |
 | `TRUSTED_PROXY_HOPS` | `0` | Reverse proxies in front of the app |
 | `ANALYSES_PER_HOUR` / `ANALYSES_PER_DAY` | `3` / `8` | Per-IP limits |
@@ -81,8 +82,8 @@ npm --prefix frontend run dev
 
 ## Limitations
 
-- The number check catches invented figures, not invented skills or responsibilities. Read the
-  result before you send it.
+- The checks catch figures and skills named in the job description. They miss numbers written as
+  words and invented responsibilities, so read the result before you send it.
 - Keyword coverage is a text match. It is not a score from any real applicant tracking system.
 - Scanned CVs are not supported.
 

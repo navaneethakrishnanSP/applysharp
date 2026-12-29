@@ -55,8 +55,9 @@ test('tailors a CV, flags an invented number and downloads a DOCX', async ({ pag
   await request.post(`${MOCK}/__recover`)
   await page.getByRole('button', { name: 'Write my CV and cover letter' }).click()
 
-  await expect(page.getByText('Not in your CV or answers')).toBeVisible()
+  await expect(page.getByText(/Not in your CV or answers/)).toBeVisible()
   await expect(page.getByText('450', { exact: true })).toBeVisible()
+  await expect(page.getByText('Kubernetes', { exact: true })).toHaveCount(0) // confirmed by the answer
   await expect(page.getByText('1 → 2 of 2')).toBeVisible()
   const prompts = await (await request.get(`${MOCK}/__prompts`)).json()
   expect(prompts.at(-1)).toContain('Question: Have you used Kubernetes?\nAnswer: Yes, I ran 7 clusters')

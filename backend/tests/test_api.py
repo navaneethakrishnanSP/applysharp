@@ -21,7 +21,7 @@ ANALYSIS = {
 }
 CV_OUT = "Ana Silva\nExperience\n- Cut costs 12% with Python at Acme, Jan 2022 to Mar 2024\n- Ran 7 Kubernetes clusters " + "x" * 60
 OUTPUT = {"cv_ats_version": CV_OUT, "cv_human_version": CV_OUT + "\n- Saved 450 hours",
-          "cover_letter": "Dear Acme team, I led 88 people. " + "y" * 60}
+          "cover_letter": "Dear Acme team, I led 88 people using C++. " + "y" * 60}
 
 
 class FakeAI:
@@ -74,6 +74,7 @@ def test_full_flow_and_checks():
     checks = client.post("/api/generate", json=body).json()["checks"]
     assert "Question: Have you used Kubernetes?\nAnswer: Yes, 7 clusters" in ai.prompts[1]
     assert checks["unsupported_numbers"] == ["450", "88"]
+    assert checks["unsupported_skills"] == ["C++"]  # Kubernetes is confirmed by the answer
     assert checks["ai_words_removed"] == ["leveraged"]
     assert checks["coverage_after"]["matched"] == ["Python", "Kubernetes"]
     assert client.post("/api/generate", json=body).status_code == 404  # deleted after success

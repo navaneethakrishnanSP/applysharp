@@ -36,7 +36,7 @@ Return one JSON object with these keys:
 - "auto_fixes": spelling, grammar and passive-voice problems in the CV
 - "linkedin_contradictions": dates, titles or employers that differ between LinkedIn and the CV; [] without LinkedIn
 - "top_priorities": the 3 to 5 changes that matter most
-- "questions": 3 to 6 objects {{"id", "question", "context"}} asking the candidate for facts that would close a gap,
+- "questions": 3 to 6 objects {{"question", "context"}} asking the candidate for facts that would close a gap,
   such as real metrics or unlisted experience; "context" says why it matters
 - "heads_up_tips": objects {{"tip", "source", "source_url", "action_taken"}} taken only from the research data,
   with "source_url" copied exactly; [] without research
@@ -66,10 +66,10 @@ Rules:
 7. The cover letter must refer to something specific about this company or role.
 
 Return one JSON object with these keys:
-- "cv_ats_version": the full CV, plain and keyword-aligned
+- "cv_ats_version": the full CV as one text with line breaks, plain and keyword-aligned
 - "cv_human_version": the full CV with smoother phrasing for a human reader
 - "cover_letter": the full letter
 - "linkedin_tips": objects {{"section", "current_issue", "recommended_text", "why"}}; [] without LinkedIn
 - "change_log": objects {{"original", "changed_to", "reason"}} for each meaningful change
-- "application_strategy": who to contact, how and when
+- "application_strategy": one text of 2 to 4 sentences on who to contact, how and when
 Write in the language of the job description."""
