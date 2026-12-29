@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .ai import AIClient, AIError, Analysis, Application, GeminiClient
-from .checks import find_banned, keyword_coverage, unsupported_numbers
+from .checks import confirmed_terms, find_banned, keyword_coverage, unsupported_numbers, unsupported_terms
 from .config import Settings, load_settings
 from .documents import DocumentError, extract_text, to_docx
 from .prompts import analysis_prompt, generation_prompt
@@ -157,14 +157,17 @@ def create_app(settings: Settings, ai: AIClient, researcher: Researcher) -> Fast
                 raise HTTPException(502, str(e)) from e
             raise
 
-        own_words = [ctx["cv_text"], ctx["linkedin_text"], *(a for _, a in answers)]
+        own_words = "\n".join([ctx["cv_text"], ctx["linkedin_text"], *(a for _, a in answers)])
+        own_skills = "\n".join([own_words, *confirmed_terms(analysis.keywords, answers)])
         cvs = f"{result.cv_ats_version}\n{result.cv_human_version}"
+        documents = f"{cvs}\n{result.cover_letter}"
         before = find_banned(ctx["cv_text"])
         after = find_banned(cvs)
         return {
             "output": result.model_dump(),
             "checks": {
-                "unsupported_numbers": unsupported_numbers(" ".join([cvs, result.cover_letter]), *own_words),
+                "unsupported_numbers": unsupported_numbers(documents, own_words),
+                "unsupported_skills": unsupported_terms(analysis.keywords, documents, own_skills),
                 "coverage_before": keyword_coverage(analysis.keywords, ctx["cv_text"]),
                 "coverage_after": keyword_coverage(analysis.keywords, result.cv_ats_version),
                 "ai_words_removed": [w for w in before if w not in after],
@@ -193,5 +196,5 @@ def build() -> FastAPI:
         log.error("%s", e)
         sys.exit(1)
     ai = GeminiClient(settings.gemini_api_key, settings.gemini_models,
-                      settings.gemini_base_url, settings.gemini_timeout)
+                      settings.gemini_base_url, settings.gemini_timeout, hedge=settings.gemini_hedge)
     return create_app(settings, ai, Researcher(settings.tavily_api_key))

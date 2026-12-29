@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from app.ai import AIError, Analysis, Application, GeminiClient
-from app.checks import find_banned, keyword_coverage, unsupported_numbers
+from app.checks import confirmed_terms, find_banned, unsupported_terms, keyword_coverage, unsupported_numbers
 from app.config import load_settings
 from app.documents import DocumentError, extract_text
 from app.security import RateLimiter, SessionStore
@@ -139,3 +139,69 @@ def test_slow_model_is_tried_last_next_time():
 
     asyncio.run(twice())
     assert calls == ["a", "b", "b"]
+
+
+def test_silent_model_is_overtaken_cancelled_and_then_avoided():
+    calls, cancelled = [], []
+
+    async def handler(req):
+        model = req.url.path.split("/models/")[1].split(":")[0]
+        calls.append(model)
+        if model == "silent":
+            try:
+                await asyncio.sleep(30)
+            except asyncio.CancelledError:
+                cancelled.append(model)
+                raise
+        return reply(json.dumps({"keywords": [model]}))
+
+    client = GeminiClient("k", ["silent", "quick"], "https://g.example/v1beta", 60, httpx.MockTransport(handler), hedge=0.02)
+
+    async def twice():
+        return [(await client.generate("hi", Analysis)).keywords for _ in range(2)]
+
+    assert asyncio.run(twice()) == [["quick"], ["quick"]]
+    assert calls == ["silent", "quick", "quick"] and cancelled == ["silent"]
+
+
+def test_numeric_ids_and_nulls_are_accepted():
+    # Real answers from gemini-3.6-flash number the questions 1, 2, 3
+    body = {"keywords": ["SQL", None], "gaps_found": None, "questions": [{"id": 1, "question": "Q?", "context": None}]}
+    client = gemini(lambda _: reply(json.dumps(body)))
+    result = asyncio.run(client.generate("hi", Analysis))
+    assert (result.keywords, result.gaps_found, result.questions[0].context) == (["SQL"], [], "")
+
+
+@pytest.mark.parametrize("question, answer, expected", [
+    ("Have you used Kubernetes?", "Yes, I ran 7 clusters", ["Kubernetes"]),
+    ("Have you used Kubernetes?", "No, never", []),
+    ("Have you used Kubernetes?", "I haven't", []),
+    ("Have you used Kubernetes?", "I've never touched it", []),
+    ("Have you used Kubernetes?", "I did not", []),
+    ("Have you used Kubernetes?", "I haven’t", []),
+    ("Have you used Kubernetes?", "Notably, yes", ["Kubernetes"]),
+    ("Have you used Kubernetes?", "Not yet, but I am learning", []),
+    ("Have you used Kubernetes or dbt?", "Yes", []),
+])
+def test_confirmed_terms(question, answer, expected):
+    assert confirmed_terms(["Kubernetes", "dbt"], [(question, answer)]) == expected
+
+
+@pytest.mark.parametrize("term, source, flagged", [
+    ("reporting", "automated weekly sales reports", False),
+    ("Data modelling", "built models of sales data", False),
+    ("Power BI", "power user of big data", True),
+    ("Airflow", "airport logistics", True),
+    ("Java", "JavaScript", True),
+])
+def test_unsupported_terms_understand_word_forms(term, source, flagged):
+    assert bool(unsupported_terms([term], f"Skilled in {term}", source)) == flagged
+
+
+def test_structured_text_is_flattened():
+    # Real answers sometimes split the strategy into parts
+    body = {"cv_ats_version": ["line " * 30, "end"], "cv_human_version": "x" * 100, "cover_letter": "y" * 50,
+            "application_strategy": {"who": "Hiring manager", "steps": ["Email", "Follow up"]}}
+    result = asyncio.run(gemini(lambda _: reply(json.dumps(body))).generate("hi", Application))
+    assert result.application_strategy == "Who: Hiring manager\nSteps: Email\nFollow up"
+    assert result.cv_ats_version.endswith("\nend")
