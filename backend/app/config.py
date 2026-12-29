@@ -11,6 +11,7 @@ class Settings:
     gemini_models: tuple[str, ...]
     gemini_base_url: str
     gemini_timeout: int
+    gemini_hedge: int
     app_password: str
     tavily_api_key: str
     allowed_origins: tuple[str, ...]
@@ -47,6 +48,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             env.get("GEMINI_BASE_URL", "").strip() or "https://generativelanguage.googleapis.com/v1beta"
         ).rstrip("/"),
         gemini_timeout=_int(env, "GEMINI_TIMEOUT_SECONDS", 75),
+        gemini_hedge=_int(env, "GEMINI_HEDGE_SECONDS", 25),
         app_password=env.get("APP_PASSWORD", "").strip(),
         tavily_api_key=env.get("TAVILY_API_KEY", "").strip(),
         allowed_origins=tuple(o.strip().rstrip("/") for o in origins.split(",") if o.strip()),
