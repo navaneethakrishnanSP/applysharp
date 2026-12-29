@@ -1,0 +1,12 @@
+{
+  "name": "applysharp",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "npm --prefix frontend run build",
+    "e2e": "npm run build && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}
