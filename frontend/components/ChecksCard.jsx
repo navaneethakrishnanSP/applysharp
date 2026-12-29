@@ -2,19 +2,19 @@ import { Card, Tag } from './ui'
 
 // Results of the server's rule-based checks. The AI does not take part in these.
 export default function ChecksCard({ checks }) {
-  const { unsupported_numbers: numbers, coverage_before: before, coverage_after: after } = checks
+  const { unsupported_numbers: numbers, unsupported_skills: skills, coverage_before: before, coverage_after: after } = checks
   const total = after.matched.length + after.missing.length
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 animate-fade-up">
-      <Card className={numbers.length ? 'border-danger/60' : ''}>
-        <p className="font-mono text-xs text-ghost mb-2">NUMBERS CHECK</p>
-        {numbers.length ? (
+      <Card className={numbers.length + skills.length ? 'border-danger/60' : ''}>
+        <p className="font-mono text-xs text-ghost mb-2">FACT CHECK</p>
+        {numbers.length + skills.length ? (
           <>
-            <p className="text-danger text-sm mb-2">Not in your CV or answers. Verify or remove these:</p>
-            <div className="flex flex-wrap gap-1.5">{numbers.map(n => <Tag key={n} color="danger">{n}</Tag>)}</div>
+            <p className="text-danger text-sm mb-2">Not in your CV or answers. Make sure these are true, or remove them:</p>
+            <div className="flex flex-wrap gap-1.5">{[...numbers, ...skills].map(x => <Tag key={x} color="danger">{x}</Tag>)}</div>
           </>
-        ) : <p className="text-success text-sm">Every number appears in your CV, LinkedIn or answers.</p>}
+        ) : <p className="text-success text-sm">Every number and job skill appears in your CV, LinkedIn or answers.</p>}
       </Card>
       <Card>
         <p className="font-mono text-xs text-ghost mb-2">JOB KEYWORDS</p>
