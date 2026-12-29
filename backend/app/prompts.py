@@ -56,7 +56,8 @@ def generation_prompt(ctx: dict[str, Any], answers: list[tuple[str, str]]) -> st
 
 Rules:
 1. Use only facts found in the CV, LinkedIn or candidate answers. Never invent employers, dates, skills, numbers or
-   results. If the job asks for something the candidate lacks, leave it out.
+   results. If the job asks for something the candidate lacks, leave it out completely: do not name
+   it in the CV or letter, not even to admit the gap.
 2. Keep every job, degree and project from the CV.
 3. Plain text, one column. Section headings on their own line: Summary, Experience, Education, Skills, Projects.
    Start bullets with "- ". Write dates as "Mon YYYY".
